@@ -1,0 +1,32 @@
+name: get
+on:
+  workflow_dispatch:
+  push:
+    paths: ['urls.txt']
+permissions:
+  contents: write
+jobs:
+  f:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: download
+        run: |
+          while read -r p u; do
+            [ -z "$p" ] && continue
+            case "$p" in \#*) continue;; esac
+            [ -f "$p" ] && continue
+            mkdir -p "$(dirname "$p")"
+            curl -sfL -m 90 "$u" -o "$p" || { rm -f "$p"; echo "FAIL $p"; }
+          done < urls.txt
+          ls -la sheets 2>/dev/null | head -40
+      - name: cut
+        run: |
+          if [ -f tools/cut_all.py ]; then pip install -q pillow numpy scipy && python3 tools/cut_all.py; fi
+      - name: commit
+        run: |
+          git config user.name "kitten-bot"
+          git config user.email "kitten-bot@users.noreply.github.com"
+          git add -A
+          git commit -m "fetch assets" || echo nothing
+          git push
